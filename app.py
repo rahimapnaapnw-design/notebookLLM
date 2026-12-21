@@ -268,10 +268,50 @@ def find_relevant_chunks(question, chunks, vectorizer, matrix, top_k=5):
     return [chunks[i] for i in best if scores[i] > 0]
 
 
+# All Gemini models the app can use (from Google's model list).
+# If one fails (retired, overloaded, quota), the app automatically tries the next.
+GEMINI_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.1-pro-preview",
+    "gemini-2.5-pro",
+]
+
+
 def ask_gemini(client, model, prompt):
-    """Send a prompt to Gemini and return the text answer."""
-    response = client.models.generate_content(model=model, contents=prompt)
-    return response.text
+    """
+    Send a prompt to Gemini and return the text answer.
+    Tries the chosen model first, then every other model in GEMINI_MODELS
+    until one works, so a retired or busy model does not break the app.
+    """
+    order = [model] + [m for m in GEMINI_MODELS if m != model]
+    errors = []
+
+    for name in order:
+        try:
+            response = client.models.generate_content(model=name, contents=prompt)
+            if response.text:
+                st.session_state.last_model = name  # remember which model worked
+                return response.text
+            errors.append(f"{name}: empty response")
+        except Exception as e:
+            message = str(e)
+            # A wrong API key will fail on every model, so stop right away.
+            lowered = message.lower()
+            if "api key" in lowered or "api_key" in lowered or "permission_denied" in lowered:
+                raise Exception(
+                    "Your Gemini API key looks invalid. Check it at https://aistudio.google.com/apikey"
+                )
+            errors.append(f"{name}: {message[:120]}")
+
+    raise Exception("All Gemini models failed:\n" + "\n".join(errors))
 
 
 def answer_question(client, model, question, relevant_chunks):
@@ -315,7 +355,14 @@ with st.sidebar:
         value=os.getenv("GEMINI_API_KEY", ""),
         help="Get a free key at https://aistudio.google.com/apikey",
     )
-    model = st.text_input("Gemini model", value="gemini-2.5-flash")
+    model = st.selectbox(
+        "Gemini model",
+        GEMINI_MODELS,
+        index=0,
+        help="If this model fails, the app automatically tries the others.",
+    )
+    if st.session_state.get("last_model"):
+        st.caption(f"✅ Last answer from: {st.session_state.last_model}")
 
     st.header("📂 Sources")
     files = st.file_uploader(
