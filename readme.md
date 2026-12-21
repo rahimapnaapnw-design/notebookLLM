@@ -1,95 +1,63 @@
-# 📓 My Notebook AI (a mini NotebookLM clone)
+# 📓 Neon Notebook AI (a NotebookLM-style app)
 
-Upload your documents (PDF, TXT, MD) and chat with them. The AI answers **only from your sources** and shows which parts it used. It can also generate a summary, study guide, and quiz.
+Add your sources (files, websites, YouTube videos, pasted text) and chat with them. The AI answers **only from your sources** and shows numbered citations. It can also create study material from them.
 
-**Tech stack:** Python, Streamlit (UI), Google Gemini API (AI), scikit-learn (search), pypdf (PDF reading)
+**Tech stack:** Python, Streamlit (UI), Google Gemini API (AI), scikit-learn (search), pypdf, BeautifulSoup, youtube-transcript-api, gTTS
 
-## How it works
+## Features
 
-1. You upload files -> text is extracted.
-2. Text is split into small chunks (1000 characters).
-3. Your question is matched to the most similar chunks (TF-IDF search).
-4. Those chunks + your question are sent to Gemini.
-5. Gemini answers using only those chunks, and the app shows the citations.
+| Area | What it does |
+|------|--------------|
+| Sources | PDF / TXT / MD files, website links, YouTube links, pasted text. Turn sources on/off, preview, remove. |
+| Overview | Auto "notebook guide": summary, key topics, suggested questions. |
+| Chat | Answers grounded in your sources with citations ([1], [2]...), chat memory, save answers to notes. |
+| Studio | Summary, Briefing doc, Study guide, FAQ, Timeline, Quiz (interactive), Flashcards, Mind map, Audio overview (podcast script + voice), Video report. |
+| Notes | Write your own notes, save outputs, download all notes. |
+| Settings | Answer language (English / Hindi / Urdu / Hinglish), answer detail, automatic Gemini model fallback. |
 
-This idea is called **RAG** (Retrieval-Augmented Generation).
+## How YouTube links work
+
+1. The app reads the video's captions (transcript) and splits them into 1-minute blocks with timestamps.
+2. If captions are missing or YouTube blocks the request, Gemini "watches" the video directly from the link (public videos only, needs your API key).
+3. The video title and channel are read from YouTube's public oEmbed endpoint.
+4. In **Studio -> Video report** you get: overview, detailed summary, timestamped timeline, key points, background of the topic, and who should watch it.
 
 ## Setup (step by step)
 
-### 1. Get a free Gemini API key
-Go to https://aistudio.google.com/apikey and click **Create API key**.
-
-### 2. Clone or download this project
 ```bash
 git clone https://github.com/<your-username>/<your-repo>.git
 cd <your-repo>
-```
-
-### 3. Create a virtual environment (recommended)
-```bash
 python -m venv venv
-# Windows:
-venv\Scripts\activate
-# Mac/Linux:
-source venv/bin/activate
-```
-
-### 4. Install the requirements
-```bash
+venv\Scripts\activate          # Windows  (Mac/Linux: source venv/bin/activate)
 pip install -r requirements.txt
-```
-
-### 5. Run the app
-```bash
 streamlit run app.py
 ```
-It opens in your browser at http://localhost:8501.
 
-### 6. Use it
-1. Paste your Gemini API key in the sidebar.
-2. Upload one or more files.
-3. Click **Process sources**.
-4. Ask questions in the **Chat** tab, or use the **Study tools** tab.
+1. Get a free key at https://aistudio.google.com/apikey and paste it in the sidebar.
+2. Open the **Sources** tab and add a file, website, YouTube link or text.
+3. Use the **Overview**, **Chat**, **Studio** and **Notes** tabs.
 
-> Tip: to avoid pasting the key every time, set an environment variable named `GEMINI_API_KEY`.
-> **Never upload your API key to GitHub.**
+### Keep the API key safe
 
-## Upload your project to GitHub
-
-```bash
-git init
-git add app.py requirements.txt README.md
-git commit -m "Initial commit: Notebook AI"
-git branch -M main
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git push -u origin main
-```
+- On Streamlit Community Cloud: Advanced settings -> Secrets:
+  ```toml
+  GEMINI_API_KEY = "your-key-here"
+  ```
+- Locally: put the same line in `.streamlit/secrets.toml` and add that file to `.gitignore`.
+- Never upload your key to GitHub.
 
 ## Project files
 
 | File | Purpose |
 |------|---------|
-| `app.py` | The whole app (UI + search + Gemini calls) |
-| `requirements.txt` | Python libraries to install |
+| `app.py` | The whole app |
+| `requirements.txt` | Python libraries |
 | `README.md` | This documentation |
 
-## Limitations (good to mention in your assignment)
+## Limitations
 
 - Scanned/image-only PDFs are not supported (no OCR).
-- Search uses keyword matching (TF-IDF), not meaning-based embeddings.
-- Chat history is lost when you refresh the page.
-- Study tools use only the first ~30,000 characters of your sources.
-
-## Ideas for improvement
-
-- Use Gemini embeddings for smarter search.
-- Add website and YouTube link sources.
-- Add an audio overview using text-to-speech.
-- Save notebooks to a database.
-- Deploy on Streamlit Community Cloud.
-
-## If you get an error
-
-- **Model not found:** change the model name in the sidebar (for example `gemini-2.5-flash`). Check current names at https://ai.google.dev/gemini-api/docs/models
-- **API key error:** make sure the key is correct and has no spaces.
-- **Quota / 429 error:** wait a minute (free tier has limits) and try again.
+- Private videos, or videos with no captions that Gemini cannot access, cannot be read.
+- The upload date and description of a YouTube video are not available without the YouTube Data API; paste the description in the "Paste text" tab if you need it.
+- Audio overview uses Google Text-to-Speech (needs internet) with two accents, not real conversational voices.
+- Notebooks are kept in the browser session only and are lost on refresh.
