@@ -1,4 +1,8 @@
-streamlit
+streamlit>=1.35
 google-genai
 pypdf
 scikit-learn
+requests
+beautifulsoup4
+youtube-transcript-api>=1.0.0
+gTTS
